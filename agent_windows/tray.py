@@ -113,6 +113,15 @@ WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_long, wintypes.HWND, wintypes.UINT, wintyp
 user32.LoadIconW.restype = wintypes.HICON
 user32.LoadIconW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR]
 user32.CreateWindowExW.restype = wintypes.HWND
+# Bez jawnych argtypes ctypes traktuje hInstance (realny 64-bit adres modulu
+# zwracany przez GetModuleHandleW) jako 32-bit int i wywala
+# "OverflowError: int too long to convert" przy KAŻDYM starcie na 64-bit
+# Windows — okno (a z nim ikona w trayu) nigdy nie powstaje.
+user32.CreateWindowExW.argtypes = [
+    wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
+    ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+    wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID,
+]
 user32.RegisterClassW.argtypes = [ctypes.POINTER(WNDCLASSW)]
 user32.RegisterClassW.restype = wintypes.ATOM
 user32.DefWindowProcW.restype = ctypes.c_longlong
