@@ -17,6 +17,7 @@ def make_conn():
         CREATE TABLE daily_usage (date TEXT PRIMARY KEY, seconds_used INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE daily_bonus (date TEXT PRIMARY KEY, minutes INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE machines (hostname TEXT PRIMARY KEY, os TEXT, last_seen TEXT, last_active_seconds INTEGER DEFAULT 0);
+        CREATE TABLE window_usage (date TEXT NOT NULL, window_index INTEGER NOT NULL, seconds_used INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (date, window_index));
         """
     )
     core.set_config(conn, "daily_limit_minutes", "120")
@@ -131,6 +132,31 @@ def test_weekday_limits_clamp_negative_to_zero():
     core.set_weekday_limits(conn, {"mon": -45, "tue": 120, "wed": 120, "thu": 120,
                                      "fri": 120, "sat": 120, "sun": 120})
     assert core.get_weekday_limits(conn)["mon"] == 0
+
+
+def test_unused_window_time_carries_to_next():
+    conn = make_conn()  # limit 120min / 4 segments = 30min per window
+    core.set_dosing_segments(conn, 4)
+    date = "2026-08-10"
+    assert core.get_window_budget_seconds(conn, date, 0) == 30 * 60
+    # okno 0 w ogóle nie użyte -> cała reszta (30min) dokłada się do okna 1
+    assert core.get_window_budget_seconds(conn, date, 1) == 60 * 60
+
+
+def test_partial_window_usage_carries_only_leftover():
+    conn = make_conn()
+    core.set_dosing_segments(conn, 4)
+    date = "2026-08-10"
+    core.add_window_used_seconds(conn, date, 0, 20 * 60)  # zużyte 20 z 30min
+    assert core.get_window_budget_seconds(conn, date, 1) == (30 + 10) * 60
+
+
+def test_window_carryover_cascades_through_empty_windows():
+    conn = make_conn()
+    core.set_dosing_segments(conn, 4)
+    date = "2026-08-10"
+    # okna 0 i 1 całkiem nieużyte -> reszta z obu dokłada się do okna 2
+    assert core.get_window_budget_seconds(conn, date, 2) == 90 * 60
 
 
 if __name__ == "__main__":

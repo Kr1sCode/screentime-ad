@@ -192,11 +192,19 @@ def compute_dosing_windows(conn: sqlite3.Connection, segments: int) -> list[list
 
 
 def get_window_budget_seconds(conn: sqlite3.Connection, date: str, window_index: int) -> int:
+    """Budżet okna = jego statyczny przydział + niewykorzystana reszta z
+    poprzednich okien tego dnia (kaskadowo, więc reszta może przejść przez
+    kilka pustych okien z rzędu)."""
     segments = get_dosing_segments(conn)
     if segments <= 0 or window_index is None:
         return 0
     base_limit = get_daily_limit_seconds(conn, date)
-    return _split_evenly(base_limit, segments)[window_index]
+    sizes = _split_evenly(base_limit, segments)
+    budget = sizes[0]
+    for i in range(1, window_index + 1):
+        leftover = max(0, budget - get_window_used_seconds(conn, date, i - 1))
+        budget = sizes[i] + leftover
+    return budget
 
 
 def get_window_used_seconds(conn: sqlite3.Connection, date: str, window_index: int) -> int:
