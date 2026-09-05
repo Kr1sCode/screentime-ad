@@ -435,7 +435,7 @@ function getWeekDays(s) {
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
-    const iso = d.toISOString().slice(0, 10);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const [key, wkLabel] = WEEKDAYS[(d.getDay() + 6) % 7];
     days.push({
       iso, key, wkLabel,
